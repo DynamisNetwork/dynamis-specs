@@ -1,116 +1,78 @@
 # Dynamis Formal Specifications
 
-**TLA+ specifications for the Dynamis Agentic Operating System.**
+Formal TLA+ protocol specifications for **Peregrine** Layer-1 BFT finality and **Hummingbird** sovereign Layer-2 rollups.
 
-This repository contains 30+ formally verified specifications covering consensus, safety, economics, and agent coordination. Each specification has been model-checked using TLC and/or Apalache.
-
----
-
-## Overview
-
-Dynamis uses TLA+ for formal verification of all safety-critical protocol components. Every specification is accompanied by a `.cfg` configuration file and has been verified to satisfy its stated invariants and temporal properties.
-
-### Why TLA+?
-
-Standard testing catches bugs in code. Formal verification catches bugs in *design*. TLA+ lets us prove that our consensus protocol, token economics, and safety systems are correct at the mathematical level, before writing the first line of implementation code.
+All active specifications under `peregrine/` and `hummingbird/` are continuously model-checked in CI with immutable official **TLC `v1.7.4`** (`tla2tools.jar`, SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`), including **adversarial mutant configurations** proving each safety invariant fails closed when a required protocol guard is weakened or omitted.
 
 ---
 
-## Specifications
+## Active Protocol Specifications
 
-### Consensus and Coordination
+### Layer-1 Consensus (`peregrine/`)
 
-| Spec | Description | Checker |
-|------|-------------|---------|
-| `PoHConsensus.tla` | Proof-of-History consensus with 1kHz BLAKE3 clock ticks | TLC |
-| `AnchorSync.tla` | Cross-node state synchronization and anchor commitment | TLC + Apalache |
-| `GPCTController.tla` | Global Protocol Clock and time-based coordination | TLC + Apalache |
-| `AgentEconomics.tla` | Agent staking, rewards, and capacity allocation | TLC + Apalache |
+| Specification | Safe Configs | Adversarial Mutants | Verified Properties |
+| :--- | :--- | :--- | :--- |
+| `peregrine/PeregrineBftSafety.tla` | `PeregrineBftSafety.cfg`, `PeregrineBftEpochReconfig.cfg` | `PeregrineBftSafetyMutant.cfg`, `PeregrineBftEpochReconfigSkipBoundaryMutant.cfg`, `PeregrineBftEpochReconfigDropLockMutant.cfg`, `PeregrineBftEpochReconfigChurnMutant.cfg` | Two-phase Prepare/Commit QC agreement, durable vote locking across crash-restart, epoch-boundary `CommitQC(V_0)` activation gate (`V_0 -> V_1`), continuing-validator lock retention, and `<= 1/3` churn bound |
 
-### Safety and Security
+### Layer-2 Sovereign Rollups (`hummingbird/`)
 
-| Spec | Description | Checker |
-|------|-------------|---------|
-| `Soteria.tla` | Dual-factor authentication (passkey + cryptographic signature) | TLC |
-| `Sentinel.tla` | Autonomous AI threat detection with risk scoring | TLC + Apalache |
-| `Guardian.tla` | Social recovery with threshold signatures | TLC + Apalache |
-| `TimeLock.tla` | Time-delayed transaction vaults with emergency freeze | TLC + Apalache |
-| `RateLimiter.tla` | Adaptive rate limiting with inductive proofs | TLC |
-| `ShieldedPool.tla` | Privacy-preserving transaction pools | TLC |
-
-### Token and Asset Management
-
-| Spec | Description | Checker |
-|------|-------------|---------|
-| `DRC20.tla` | Token standard with transfer, approval, and burning | TLC + Apalache |
-| `AtomicLedger.tla` | Double-entry ledger with conservation invariants | TLC |
-| `TokenTransfer.tla` | Core token transfer with balance safety | TLC |
-| `Staking.tla` | Validator staking and delegation | TLC + Apalache |
-| `Escrow.tla` | Time-bound escrow with dispute resolution | TLC + Apalache |
-
-### Inscriptions and Data
-
-| Spec | Description | Checker |
-|------|-------------|---------|
-| `EtchProtocol.tla` | Permanent on-chain data inscription | TLC |
-| `InscriptionBatcher.tla` | Batched inscription processing | TLC + Apalache |
-| `ConfidentialInscription.tla` | Client-side encrypted inscriptions | TLC |
-| `NFTPrivacy.tla` | Privacy-preserving NFT operations | TLC |
-
-### Reputation and Governance
-
-| Spec | Description | Checker |
-|------|-------------|---------|
-| `ReputationSystem.tla` | 5-actor-type dimensional reputation | TLC |
-| `DimensionalReputation.tla` | Multi-axis reputation with decay | Apalache |
-| `SocialRecovery.tla` | Account recovery via guardian network | TLC |
-
-### Layer 2
-
-| Spec | Description | Checker |
-|------|-------------|---------|
-| `L2StateCommitment.tla` | L2 state commitment and challenge resolution | TLC + Apalache |
+| Specification | Configs (Safe / Liveness / Inductive) | Adversarial Mutants | Verified Properties |
+| :--- | :--- | :--- | :--- |
+| `hummingbird/HummingbirdWithdrawalsAndBonds.tla` | `HummingbirdWithdrawalsAndBonds.cfg` | `HummingbirdWithdrawalsAndBondsMutant.cfg`, `HummingbirdWithdrawalsAndBondsBondMutant.cfg`, `HummingbirdWithdrawalsAndBondsFenceMutant.cfg` | Bridge supply conservation, lease-fenced withdrawal safety, challenge-window enforcement, odd-safe bond slashing, and secondary challenger release |
+| `hummingbird/HummingbirdDurableAdmission.tla` | `HummingbirdDurableAdmission.cfg`, `HummingbirdDurableAdmissionLiveness.cfg` | `HummingbirdDurableAdmissionMutant.cfg` | Lease fencing, atomic FIFO admission, and nonce continuity |
+| `hummingbird/HummingbirdBlockInclusion.tla` | `HummingbirdBlockInclusionInitiation.cfg`, `HummingbirdBlockInclusionConsecution.cfg`, `HummingbirdBlockInclusionReachable.cfg`, `HummingbirdBlockInclusionLiveness.cfg` | `HummingbirdBlockInclusionMutant.cfg` | Canonical head extension, FIFO inclusion, heartbeat exclusion, and failover continuity |
+| `hummingbird/HummingbirdTransferEligibility.tla` | `HummingbirdTransferEligibilityInitiation.cfg`, `HummingbirdTransferEligibilityConsecution.cfg`, `HummingbirdTransferEligibilityReachable.cfg` | `HummingbirdTransferEligibilityMutant.cfg` | Deposit conservation, balance reservation invariants, and balance-guard fail-closed mutant |
+| `hummingbird/HummingbirdTransferExecution.tla` | `HummingbirdTransferExecutionInitiation.cfg`, `HummingbirdTransferExecutionConsecution.cfg`, `HummingbirdTransferExecutionReachable.cfg` | `HummingbirdTransferExecutionMutant.cfg` | FIFO transfer execution, fee escrow, integer accounting conservation, and at-most-once state mutation |
+| `hummingbird/HummingbirdOptimisticSettlement.tla` | `HummingbirdOptimisticSettlementInitiation.cfg`, `HummingbirdOptimisticSettlementConsecution.cfg`, `HummingbirdOptimisticSettlementReachable.cfg`, `HummingbirdOptimisticSettlementLiveness.cfg` | `HummingbirdOptimisticSettlementMutant.cfg` | Canonical state-root inclusion, challenge deadline enforcement, fenced fee release, and bridge accounting |
 
 ---
 
-## Proofs
+## Reproduce Verification Locally with TLC `v1.7.4`
 
-The `proofs/` directory and various `*Inductive.tla` files contain inductive invariant proofs that verify safety properties hold across all reachable states, not just bounded model checking.
+Requires Java 21 or Java 25:
 
-Key inductive proofs:
-- `RateLimiterInductiveProof.tla` : Rate limiter safety is inductive
-- `SoteriaInductive.tla` : Dual-factor authentication correctness
-- `ShieldedPoolInductive.tla` : Privacy pool conservation
-- `DRC20Inductive.tla` : Token supply conservation
-
----
-
-## Running Verification
-
-### Prerequisites
-- Java 17+ (for TLC)
-- [TLA+ Tools](https://github.com/tlaplus/tlaplus/releases) (`tla2tools.jar`)
-
-### Model Check a Specification
 ```bash
-java -jar tla2tools.jar -config PoHConsensus.cfg PoHConsensus.tla
-```
+# 1. Download and verify immutable official TLA+ Tools v1.7.4
+curl -fL https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar -o tla2tools.jar
+echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  tla2tools.jar" | shasum -a 256 -c -
 
-### Run with Apalache (bounded model checker)
-```bash
-apalache-mc check --config=SentinelApalache.cfg SentinelApalache.tla
+# 2. Verify Peregrine BFT safety (must exit 0 with zero invariant violations)
+java -XX:+UseParallelGC -cp tla2tools.jar tlc2.TLC \
+  -workers auto -cleanup \
+  -config peregrine/PeregrineBftSafety.cfg \
+  peregrine/PeregrineBftSafety.tla
+
+# 3. Verify Peregrine epoch reconfiguration V_0 -> V_1 (must exit 0)
+java -XX:+UseParallelGC -cp tla2tools.jar tlc2.TLC \
+  -workers auto -cleanup \
+  -config peregrine/PeregrineBftEpochReconfig.cfg \
+  peregrine/PeregrineBftSafety.tla
+
+# 4. Run negative-control mutant (must FAIL with an invariant violation, exit != 0)
+java -XX:+UseParallelGC -cp tla2tools.jar tlc2.TLC \
+  -workers auto -cleanup \
+  -config peregrine/PeregrineBftSafetyMutant.cfg \
+  peregrine/PeregrineBftSafety.tla
+
+# 5. Verify Hummingbird withdrawals and bonds (must exit 0)
+java -XX:+UseParallelGC -cp tla2tools.jar tlc2.TLC \
+  -workers auto -cleanup \
+  -config hummingbird/HummingbirdWithdrawalsAndBonds.cfg \
+  hummingbird/HummingbirdWithdrawalsAndBonds.tla
 ```
 
 ---
 
-## Verification Status
+## Historical Archive (`archive-2026-02/`)
 
-See [VERIFICATION_STATUS.md](VERIFICATION_STATUS.md) for the current pass/fail status of all specifications.
+Earlier exploratory TLA+ specifications from February 2026 are preserved under [`archive-2026-02/`](archive-2026-02/README.md) for historical transparency. Those archived models predate the active Peregrine and Hummingbird settlement protocol and are not representative of the live public testnet.
 
 ---
 
-## License
+## Related Links
 
-Apache 2.0
+- Public Documentation & Issue Tracker: [DynamisNetwork/dynamis-docs](https://github.com/DynamisNetwork/dynamis-docs)
+- Research Papers: [DynamisNetwork/dynamis-papers](https://github.com/DynamisNetwork/dynamis-papers)
+- Website: [https://dynamisnetwork.com](https://dynamisnetwork.com)
 
 Copyright 2026 Dynamis Network. Built by Cryptozoa.
