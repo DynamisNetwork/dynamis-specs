@@ -1,8 +1,8 @@
 # Dynamis Formal Specifications
 
-Formal TLA+ protocol specifications for **Peregrine** Layer-1 BFT finality and **Hummingbird** sovereign Layer-2 rollups.
+Formal TLA+ protocol specifications and unbounded SMT-LIB2 inductive proofs for **Peregrine** Layer-1 BFT finality and **Hummingbird** sovereign Layer-2 rollups.
 
-All active specifications under `peregrine/` and `hummingbird/` are continuously model-checked in CI with immutable official **TLC `v1.7.4`** (`tla2tools.jar`, SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`), including **adversarial mutant configurations** proving each safety invariant fails closed when a required protocol guard is weakened or omitted.
+All active TLA+ specifications under `peregrine/` and `hummingbird/` are continuously model-checked in CI with immutable official **TLC `v1.7.4`** (`tla2tools.jar`, SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`), and unbounded bridge inductive proofs are checked with **Z3 `v5.3.3`**, including **adversarial mutant and ablation configurations** proving each safety invariant fails closed when a required protocol guard is weakened or omitted.
 
 ---
 
@@ -16,8 +16,9 @@ All active specifications under `peregrine/` and `hummingbird/` are continuously
 
 ### Layer-2 Sovereign Rollups (`hummingbird/`)
 
-| Specification | Configs (Safe / Liveness / Inductive) | Adversarial Mutants | Verified Properties |
+| Specification | Configs / Proofs (Safe / Liveness / Inductive) | Adversarial Mutants / Ablations | Verified Properties |
 | :--- | :--- | :--- | :--- |
+| `hummingbird/HummingbirdDrc20BridgeEscape.tla` + [`HummingbirdDrc20BridgeEscapeInductive.smt2`](hummingbird/HummingbirdDrc20BridgeEscapeInductive.smt2) ([model notes](hummingbird/HUMMINGBIRD_DRC20_BRIDGE_ESCAPE_MODEL.md)) | `HummingbirdDrc20BridgeEscapeInitiation.cfg`, `HummingbirdDrc20BridgeEscapeConsecution.cfg`, `HummingbirdDrc20BridgeEscapeConsecutionTwoUser.cfg`, `HummingbirdDrc20BridgeEscape.cfg`, `HummingbirdDrc20BridgeEscapeCoexistence.cfg`, `HummingbirdDrc20BridgeEscapeByzantineIsolation.cfg`, plus `52/52` unbounded Z3 `v5.3.3` SMT-LIB2 obligations | `HummingbirdDrc20BridgeEscapeSafetyOnlyAblation.cfg`, `HummingbirdDrc20BridgeEscapeC1OverlapMutant.cfg`, `HummingbirdDrc20BridgeEscapeCutoffMutant.cfg`, `HummingbirdDrc20BridgeEscapeCrossRollupMutant.cfg`, `HummingbirdDrc20BridgeEscapeFeeOnTransferMutant.cfg`, `HummingbirdDrc20BridgeEscapeSameHeightMutant.cfg` | L1 DRC-20 vault solvency, Byzantine cross-rollup escrow isolation, L2 multi-asset supply cycling conservation, disjoint finalized escape solvency, post-cutoff deposit refunds, single-use nullifiers, and no same-height deposit stranding |
 | `hummingbird/HummingbirdWithdrawalsAndBonds.tla` | `HummingbirdWithdrawalsAndBonds.cfg` | `HummingbirdWithdrawalsAndBondsMutant.cfg`, `HummingbirdWithdrawalsAndBondsBondMutant.cfg`, `HummingbirdWithdrawalsAndBondsFenceMutant.cfg` | Bridge supply conservation, lease-fenced withdrawal safety, challenge-window enforcement, odd-safe bond slashing, and secondary challenger release |
 | `hummingbird/HummingbirdDurableAdmission.tla` | `HummingbirdDurableAdmission.cfg`, `HummingbirdDurableAdmissionLiveness.cfg` | `HummingbirdDurableAdmissionMutant.cfg` | Lease fencing, atomic FIFO admission, and nonce continuity |
 | `hummingbird/HummingbirdBlockInclusion.tla` | `HummingbirdBlockInclusionInitiation.cfg`, `HummingbirdBlockInclusionConsecution.cfg`, `HummingbirdBlockInclusionReachable.cfg`, `HummingbirdBlockInclusionLiveness.cfg` | `HummingbirdBlockInclusionMutant.cfg` | Canonical head extension, FIFO inclusion, heartbeat exclusion, and failover continuity |
@@ -27,9 +28,9 @@ All active specifications under `peregrine/` and `hummingbird/` are continuously
 
 ---
 
-## Reproduce Verification Locally with TLC `v1.7.4`
+## Reproduce Verification Locally with TLC `v1.7.4` & Z3 `v5.3.3`
 
-Requires Java 21 or Java 25:
+Requires Java 21 or Java 25 (and Z3 `v5.3.3` for the unbounded SMT-LIB2 proof):
 
 ```bash
 # 1. Download and verify immutable official TLA+ Tools v1.7.4
@@ -54,11 +55,25 @@ java -XX:+UseParallelGC -cp tla2tools.jar tlc2.TLC \
   -config peregrine/PeregrineBftSafetyMutant.cfg \
   peregrine/PeregrineBftSafety.tla
 
-# 5. Verify Hummingbird withdrawals and bonds (must exit 0)
-java -XX:+UseParallelGC -cp tla2tools.jar tlc2.TLC \
-  -workers auto -cleanup \
-  -config hummingbird/HummingbirdWithdrawalsAndBonds.cfg \
-  hummingbird/HummingbirdWithdrawalsAndBonds.tla
+# 5. Verify Hummingbird DRC-20 bridge & escape hatch (safe BFS + consecution + negative mutant)
+java -XX:+UseParallelGC -Xmx3g -cp tla2tools.jar tlc2.TLC \
+  -workers 2 -cleanup \
+  -config hummingbird/HummingbirdDrc20BridgeEscape.cfg \
+  hummingbird/HummingbirdDrc20BridgeEscape.tla
+
+java -XX:+UseParallelGC -Xmx3g -cp tla2tools.jar tlc2.TLC \
+  -workers 2 -cleanup \
+  -config hummingbird/HummingbirdDrc20BridgeEscapeConsecution.cfg \
+  hummingbird/HummingbirdDrc20BridgeEscape.tla
+
+# Expected to FAIL at State 2 violating FinalizedEscapeSolvency (exit != 0)
+java -XX:+UseParallelGC -Xmx3g -cp tla2tools.jar tlc2.TLC \
+  -workers 2 -cleanup \
+  -config hummingbird/HummingbirdDrc20BridgeEscapeC1OverlapMutant.cfg \
+  hummingbird/HummingbirdDrc20BridgeEscape.tla
+
+# 6. Verify unbounded Z3 v5.3.3 inductive proof (52 obligations, ~1s)
+z3 hummingbird/HummingbirdDrc20BridgeEscapeInductive.smt2
 ```
 
 ---
